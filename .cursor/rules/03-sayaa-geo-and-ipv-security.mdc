@@ -1,0 +1,33 @@
+---
+description: Deterministic geospatial scoring and IPV-safe operational rules
+globs: ["src/lib/**/*.ts", "src/app/api/**/*.ts", "mcp/**/*.ts"]
+alwaysApply: false
+---
+
+# Sayaa geo and IPV security
+
+Coordinate math, H3, routing, Safetipin, CVaR, Bayesian shrinkage, decay, and cross-track distance stay in TypeScript. Do not ask Claude for a score or a coordinate.
+
+```typescript
+// ❌ BAD — v3 index, lat/lng swapped into GeoJSON
+const cell = geoToH3(lng, lat, 9);
+turf.distance(point([lat, lng]), point([lat2, lng2]));
+
+// ✅ GOOD
+const cell = latLngToCell(lat, lng, 9);
+const rings = cellsToMultiPolygon(cells, true).map((poly) => poly[0]);
+pointToLineDistance(point([lng, lat]), line, { units: "meters" });
+```
+
+- Decay half-lives: transient threat 6h, infrastructure/lighting 168h, positive check-in 4h. `weight = 0.5 ** (ageHours / halfLife)`.
+- Time of day: day 07–18 → 0.15, twilight → 0.65, night → 1.00, peak 22–04 → 1.15.
+- Shrinkage: `cOsm * raw + (1 - cOsm) * 0.50`. Corroboration: `1 - Math.exp(-0.48 * totalEffectiveReports)` (~38% swing for one fresh report).
+- `compositeScore = 0.60 * lengthWeightedMean + 0.40 * cvar15`, where `cvar15` is the length-weighted mean of the worst 15% of route length.
+- Public heat aggregates to H3 res 9, drops cells under the k-anonymity floor, and never emits exact reporter coordinates.
+- Valhalla pedestrian `use_lit: 0.9`, then OSRM foot, then bundled corridor GeoJSON. Exclude polygons are outer rings only.
+- GPS fixes worse than 35 m are ignored. Off-route is > 55 m for ≥ 20 s or 3 ticks. Immobility is > 120 s inside a hex scored under 45.
+- `safetyPin` cancels a check-in. `duressPin` shows the calm paused screen and escalates with `covertDuress: true`.
+- `/track/[token]` tokens are cryptographic and single-trip. `End Trip Safely` revokes them immediately. Never write GPS history to `localStorage`.
+- Do not claim Dial 112 auto-dispatch. Guardian SMS/WhatsApp plus `tel:112` and an ERSS 2.0 CAD packet the traveler or guardian can read out.
+- WhatsApp ingress, if added later, must verify signatures. pCloud tokens are out of scope and must never reach the client. Deepgram JWTs are minted server-side; unset `DEEPGRAM_API_KEY` returns `{ mode: "webspeech" }`.
+- MCP logs go to stderr only. Never `stdout`.

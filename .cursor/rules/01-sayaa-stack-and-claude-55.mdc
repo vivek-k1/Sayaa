@@ -1,0 +1,46 @@
+---
+description: Sayaa stack and Claude 5.5 API constraints for every session
+alwaysApply: true
+---
+
+# Sayaa stack and Claude 5.5
+
+Sayaa is a two-plane nighttime safety app. Spatial and sensor code in `src/lib/geo` and `src/lib/journey` is deterministic TypeScript. Claude never invents coordinates, scores, or H3 indexes.
+
+Models: only `claude-haiku-5-5` (voice intent, report moderation) and `claude-sonnet-5-5` (route briefings, emergency `toolRunner`). Never call `claude-3-5-sonnet`, `claude-sonnet-4`, or `claude-haiku-4-5`.
+
+```typescript
+// ❌ HTTP 400 on Claude 5.5
+await client.messages.create({
+  temperature: 0.2,
+  top_p: 1,
+  top_k: 40,
+  thinking: { type: "disabled" },
+  tool_choice: { type: "any" },
+  messages: [{ role: "assistant", content: "{" }],
+});
+const text = response.content[0].text;
+
+// ✅ Sonnet briefing
+const response = await client.messages.parse({
+  model: "claude-sonnet-5-5",
+  max_tokens: 2048,
+  thinking: { type: "between_tools" },
+  output_config: { effort: "medium", format: zodOutputFormat(RouteBriefSchema) },
+  system: [{ type: "text", text: CACHED_PROMPT, cache_control: { type: "ephemeral" } }],
+  messages: [{ role: "user", content: payload }],
+});
+const text = response.content.find((b) => b.type === "text");
+if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") throw new Error("untrusted");
+const brief = response.parsed_output;
+```
+
+- Haiku: adaptive thinking on, `output_config.effort: "low"`, `zodOutputFormat`, `max_tokens >= 2048`. Do not set `thinking: { type: "disabled" }`.
+- Sonnet emergency runner: `client.beta.messages.toolRunner()` with four `betaZodTool({ strict: true })` tools, `maxTurns: 4`, default adaptive thinking. Manual loop if the runner throws.
+- Static system prompts over 512 tokens stay byte-identical and first in `system` with `cache_control: { type: "ephemeral" }`. Record `usage.cache_read_input_tokens` and `usage.input_tokens`.
+- Schemas are module-scope Zod objects. Never build them inside handlers.
+- If `ANTHROPIC_API_KEY` is unset, return schema-valid `mode: "local-fallback"` results. If it is set, call Claude for real.
+- Map: `maplibre-gl@^5`, `react-map-gl@^8`, imports from `react-map-gl/maplibre` plus `maplibre-gl/dist/maplibre-gl.css`. Basemap `https://tiles.openfreemap.org/styles/dark` only.
+- H3 v4 only: `latLngToCell`, `cellToLatLng`, `cellToBoundary(cell, true)`, `gridDisk`, `cellsToMultiPolygon(cells, true)`. Never `geoToH3`.
+- `LngLat` is `[lng, lat]`. `LatLng` is `{ lat, lng }`.
+- Secrets (`ANTHROPIC_API_KEY`, `DEEPGRAM_API_KEY`, `TWILIO_AUTH_TOKEN`) stay on the server.

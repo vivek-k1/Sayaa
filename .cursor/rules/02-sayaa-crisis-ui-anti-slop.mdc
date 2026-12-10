@@ -1,0 +1,33 @@
+---
+description: Crisis-ergonomic UI tokens and anti-slop bans for Sayaa surfaces
+globs: ["src/app/**/*.tsx", "src/components/**/*.tsx", "src/app/globals.css"]
+alwaysApply: false
+---
+
+# Sayaa crisis UI
+
+Benchmark: Apple Maps Dark × Transit bottom sheets × Noonlight tactile simplicity. Flat, high-contrast, matte. `/` opens directly on the full-bleed map. No splash, no hero, no chat sidebar.
+
+Tokens in `globals.css`: base `#0B0F14`, sheet `#131922`, card `#1C2430`, hairline `1px solid rgba(255,255,255,0.08)`, ink `#EDF2F7`, secondary `#94A3B8`. Accents: `#2DD4BF` safe corridor, `#F59E0B` caution, `#38BDF8` Safe Haven, `#EF4444` only for active SOS. Fonts: Plus Jakarta Sans for UI, JetBrains Mono with `font-variant-numeric: tabular-nums` for ETAs, distances, coordinates, and countdowns.
+
+Banned: purple or neon gradients, `backdrop-blur` glass, bento KPI grids, radial "percent safe" gauges, decorative pulses except the live traveler dot, marketing heroes, floating safety-bot sidebars, and red heatmap blobs that hide street names.
+
+```tsx
+// ❌ BAD — gauge, glass, purple glow, red blob
+<div className="backdrop-blur-xl bg-gradient-to-br from-violet-600 to-fuchsia-500">98% AI Safe</div>
+
+// ✅ GOOD — two choices, concrete cue, confidence
+<article className="route-card">
+  <h2>Safest</h2>
+  <p className="mono">16.5 min · 1.3 km</p>
+  <span className="pill">Moderate</span>
+  <p>Lit arterial. Avoids a 250 m unlit park edge.</p>
+</article>
+```
+
+- Mobile: map stays at least 65% of the viewport at the resting sheet snap. Three snaps. Desktop: full-bleed map plus a flat 400px left rail.
+- Tap targets at least 48×48. `Hold to Arm`, `I'm Safe`, and `Need Help Now` are at least 56px tall, 16px apart, in the lower thumb zone with safe-area insets.
+- Hick: at most two route cards (Safest vs Fastest). `CHECK_IN` shows one mono countdown and two buttons.
+- Every route card has a confidence pill (`High Confidence`, `Moderate`, `Limited OSM Data`) and physical cues.
+- H3 res 9 fill opacity 0.14–0.28 below street labels. Safe Haven pins are `#38BDF8` and name the place type.
+- Duress PIN renders only `Journey Paused — You're Safe` with no alarm color, siren, or escalation copy.
